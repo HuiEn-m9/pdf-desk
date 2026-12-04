@@ -11,6 +11,14 @@ npm run build
 
 Open `dist/index.html` directly. Pick a font and text color before adding text or replacing a word. The menu includes 20 options, including Lato, Poppins, PT Serif, Fira Mono and Pacifico. Replacements keep the original word color by default; choosing a color overrides it. The Try it card hides after the first successful sample edit or when you close it. Show tips brings it back, and the browser remembers your choice where local storage is available. The sample can replace one horizontal Latin word at a time on an unrotated page; it does not support scanned text, signed/password-protected PDFs, exact font matching, paragraph reflow, server storage or email delivery.
 
+## Move or delete added text
+
+In **Add text** mode, type and click the page to place text. Drag the added text to move it, or select it and click **Delete selected text**. Arrow keys also move selected text, and **Undo edit** reverses your move or deletion. Kept browser copies retain editable notes. Downloaded PDFs contain ordinary PDF text rather than PDF Desk drag handles.
+
+## My documents
+
+Choose **My documents → Keep current PDF** to save a copy in this browser. Reopen, download, or remove it later. Once kept, **Save PDF** also updates that saved copy. IndexedDB keeps content and metadata on this browser only; there is no account, upload, or device sync. Clearing browser site data removes the saved copies. Storage is limited to 12 PDFs and 48 MB total.
+
 ## Cloudflare Pages
 
 - Use a Pages Git integration project with this repository only.

@@ -13,3 +13,19 @@
 select:focus-visible{outline:3px solid #754c28;outline-offset:3px}
 
 .font-licenses{margin-top:8px;font-size:.78rem;color:var(--muted)}.font-licenses summary{cursor:pointer}.font-licenses pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:190px;overflow:auto;font-size:.74rem}
+
+#documentsDialog{position:fixed;margin:0 0 0 auto;inset:0;width:min(100%,465px);height:100%;max-width:none;max-height:none;overflow:auto;padding:clamp(17px,4vw,29px);border:0;border-left:1px solid var(--stroke);background:var(--paper);color:inherit;box-shadow:-12px 0 36px #29231838}
+#documentsDialog::backdrop{background:#29282170}.documents-head,.documents-tools,.documents-row-actions{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}
+.documents-head h2{margin-bottom:5px}.documents-close{min-width:41px;font-size:1.2rem;padding:4px 10px}.documents-tools{justify-content:flex-start;margin-top:15px}.documents-row-actions{justify-content:flex-start;margin-top:9px}
+#documentsStatus{min-height:1.3em;margin:.45rem 0}.documents-empty{padding:17px;border:1px dashed var(--stroke);border-radius:11px}
+.documents-list{list-style:none;padding:0;margin:0}.documents-list li{border:1px solid var(--stroke);border-radius:11px;padding:13px;margin-bottom:8px}
+.documents-list strong,.documents-list small{display:block;overflow-wrap:anywhere}.documents-list small,.documents-foot{color:var(--muted);font-size:.82rem}.documents-row-actions button{padding:4px 10px;font-size:.86rem}
+
+#addedTextLayer{position:absolute;inset:0;pointer-events:none}
+#sheet[data-mode=add] .added-text-hit{pointer-events:auto;touch-action:none;cursor:grab;position:absolute;min-width:10px;min-height:10px;border:0;border-radius:2px;padding:0;background:transparent}
+#sheet[data-mode=add] .added-text-hit:hover,#sheet[data-mode=add] .added-text-hit[data-selected=true]{outline:2px solid #ad5737;background:#e9853215}
+#sheet[data-mode=add] .added-text-hit[data-dragging=true]{z-index:2;cursor:grabbing;background:#fffefaeb;outline-style:dashed}
+.drag-preview{display:block;pointer-events:none;padding:0 2px;font-size:clamp(9px,1.8vw,16px);line-height:1;white-space:nowrap}
+.selected-text{border:1px solid #dfc6b3;background:#f7f2e9;padding:9px;margin:8px 0;border-radius:9px}
+.selected-text p{margin:2px 0 6px;overflow-wrap:anywhere}
+#deleteText{padding:4px 9px;color:#90341e;font-size:.84rem}

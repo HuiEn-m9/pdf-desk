@@ -75,18 +75,21 @@ async function withPage(body,index,fn){
     return await fn({doc,page,bounds,total});
   }finally{page?.destroy();doc?.destroy();}
 }
-async function readPreview(body,index){
-  return withPage(body,index,({page,bounds,total})=>{
+function selectableWords({page,bounds}){
+  const t=page.getTransform();
+  if(Math.abs(t[1])>=.0001||Math.abs(t[2])>=.0001||t[0]<=0||t[3]>=0)return [];
+  return getWords(page).list.flatMap((word,id)=>{
+    const b=word.box;
+    return horizontal(word)&&contained(b,bounds)?[[id,word.text,(b[0]-bounds[0])/w(bounds),(b[1]-bounds[1])/h(bounds),w(b)/w(bounds),h(b)/h(bounds)]]:[];
+  });
+}
+async function readPreview(body,index,wordSource=body){
+  return withPage(body,index,async context=>{
+    const {page,bounds,total}=context;
+    const words=wordSource===body?selectableWords(context):await withPage(wordSource,index,selectableWords);
     const scale=Math.min(1.8,1450/Math.max(w(bounds),h(bounds)));
     const pic=page.toPixmap(m.Matrix.scale(scale,scale),m.ColorSpace.DeviceRGB,false,true);
     try{
-      const boxOK=page.getTransform();
-      const editable=Math.abs(boxOK[1])<.0001&&Math.abs(boxOK[2])<.0001&&boxOK[0]>0&&boxOK[3]<0;
-      const {list}=getWords(page);
-      const words=editable?list.flatMap((t,id)=>{
-        const b=t.box;
-        return horizontal(t)&&contained(b,bounds)?[[id,t.text,(b[0]-bounds[0])/w(bounds),(b[1]-bounds[1])/h(bounds),w(b)/w(bounds),h(b)/h(bounds)]]:[];
-      }):[];
       return {total,width:pic.getWidth(),height:pic.getHeight(),words,png:URL.createObjectURL(new Blob([pic.asPNG()],{type:'image/png'}))};
     }finally{pic.destroy();}
   });
@@ -140,7 +143,9 @@ async function applyEdit(body,req){
     target.getPage(req.page).drawText(value,{x:anchor[0]-t[4],y:t[5]-anchor[1],size,font:f,color:rgb(...color)});
     const data=await target.save();
     if(data.byteLength>LIMIT)throw Error('The edited file exceeds 12 MB.');
-    return data.buffer;
+    return req.mode==='add'&&req.geometry
+      ?{bytes:data.buffer,hit:{width:units*size/w(bounds),above:size/h(bounds),below:size*.30/h(bounds)}}
+      :data.buffer;
   });
 }
 export {takeSample,readPreview,applyEdit};
