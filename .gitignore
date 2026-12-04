@@ -1,0 +1,8 @@
+/node_modules/
+/dist/
+/.wrangler/
+/.venv/
+/__pycache__/
+/design-preview.png
+/.env
+/.dev.vars
