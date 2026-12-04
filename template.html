@@ -17,11 +17,33 @@
     <div class="eyebrow">EDITING TOOLS</div><h2>Edit text</h2>
     <div class="tools"><button id="replace" aria-pressed="true">Replace word</button><button id="add" aria-pressed="false">Add text</button></div>
     <label for="text">New text</label><input id="text" maxlength="180" placeholder="e.g. Final">
+    <div class="text-style">
+      <div><label for="font">Font</label><select id="font">
+        <optgroup label="Sans serif">
+          <option value="Helvetica">Helvetica</option>
+          <option value="Helvetica-Bold">Helvetica Bold</option>
+          <option value="Helvetica-Oblique">Helvetica Italic</option>
+        </optgroup>
+        <optgroup label="Serif">
+          <option value="Times-Roman">Times</option>
+          <option value="Times-Bold">Times Bold</option>
+          <option value="Times-Italic">Times Italic</option>
+        </optgroup>
+        <optgroup label="Monospace">
+          <option value="Courier">Courier</option>
+          <option value="Courier-Bold">Courier Bold</option>
+          <option value="Courier-Oblique">Courier Italic</option>
+        </optgroup>
+      </select></div>
+      <div><label for="textColor">Text color</label><div class="color-control"><input id="textColor" type="color" value="#1f242e"><span id="colorCode">#1F242E</span></div></div>
+    </div>
+    <label class="keep-color" id="keepColorRow"><input id="keepColor" type="checkbox" checked> Keep original word color</label>
     <label id="sizeRow" hidden>Font size <input id="size" type="number" min="8" max="48" value="14"></label>
     <p id="instruction">Type your replacement, then click the existing word.</p>
     <button id="undo" disabled>Undo edit</button>
     <div id="status" role="status" aria-live="polite">Loading the editor…</div>
-    <div class="sample"><div class="eyebrow">TRY IT</div><strong>Start with the sample</strong><p>Type “Final” and click “Draft” next to Status on the first page. Save to get a real edited PDF.</p><button id="demo">Open sample PDF</button></div>
+    <div class="sample" id="tips"><div class="sample-heading"><div class="eyebrow">TRY IT</div><button id="closeTips" aria-label="Close tips" title="Close tips">×</button></div><strong>Start with the sample</strong><p>Type “Final” and click “Draft” next to Status on the first page. Save to get a real edited PDF.</p><button id="demo">Open sample PDF</button></div>
+    <button id="showTips" class="tip-link" hidden>Show tips</button>
     <div class="privacy"><span></span> PDF files stay in this browser</div>
   </aside>
 </main>

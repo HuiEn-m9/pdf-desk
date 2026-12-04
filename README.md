@@ -9,7 +9,7 @@ npm ci
 npm run build
 ```
 
-Open `dist/index.html` directly. The sample can replace one horizontal Latin word at a time on an unrotated page; it does not support scanned text, signed/password-protected PDFs, exact font matching, paragraph reflow, server storage or email delivery.
+Open `dist/index.html` directly. Pick a font and text color before adding text or replacing a word. Replacements keep the original word color by default; choosing a color overrides it. The Try it card hides after the first successful sample edit or when you close it. Show tips brings it back, and the browser remembers your choice where local storage is available. The sample can replace one horizontal Latin word at a time on an unrotated page; it does not support scanned text, signed/password-protected PDFs, exact font matching, paragraph reflow, server storage or email delivery.
 
 ## Cloudflare Pages
 

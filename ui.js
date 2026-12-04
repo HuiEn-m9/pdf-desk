@@ -1,9 +1,31 @@
 import {takeSample,readPreview,applyEdit} from './engine.js';
 const el=id=>document.getElementById(id);
-let bytes=null, filename="", page=0, total=0, history=[], mode="replace", busy=false, modified=false;
+let bytes=null, filename="", page=0, total=0, history=[], mode="replace", busy=false, modified=false, isSample=false;
+const TIPS_KEY="pdf-desk.tips.v1";
+let tipsPreference=null;
+try {tipsPreference=localStorage.getItem(TIPS_KEY);} catch {}
+function renderTips(){
+  el("tips").hidden=tipsPreference==="hide";
+  el("showTips").hidden=tipsPreference!=="hide";
+}
+function chooseTips(value){
+  tipsPreference=value;
+  try {localStorage.setItem(TIPS_KEY,value);} catch {}
+  renderTips();
+}
+el("closeTips").onclick=()=>{chooseTips("hide");el("showTips").focus();};
+el("showTips").onclick=()=>{chooseTips("show");el("closeTips").focus();};
+el("textColor").addEventListener("input",()=>{
+  el("colorCode").textContent=el("textColor").value.toUpperCase();
+  if(mode==="replace")el("keepColor").checked=false;
+});
+el("textColor").addEventListener("change",()=>{
+  el("colorCode").textContent=el("textColor").value.toUpperCase();
+  if(mode==="replace")el("keepColor").checked=false;
+});
 const report=(m,err=false)=>{el("status").textContent=m;el("status").dataset.error=err;};
 function controls(){
-  for(const id of ["open","demo","text","add","replace","size"]) el(id).disabled=busy;
+  for(const id of ["open","demo","text","add","replace","size","font","textColor","keepColor"]) el(id).disabled=busy;
   el("save").disabled=el("send").disabled=busy||!bytes;
   el("undo").disabled=busy||!history.length;
   el("prev").disabled=busy||page===0;
@@ -30,16 +52,17 @@ function draw(view,index){
 }
 function setMode(kind,n=el("words").children.length){
   mode=kind;el("sheet").dataset.mode=mode;el("sizeRow").hidden=mode!=="add";
+  el("keepColorRow").hidden=mode!=="replace";
   el("words").style.pointerEvents=mode==="add"?"none":"auto";el("words").inert=mode==="add";
   for(const id of ["add","replace"])el(id).setAttribute("aria-pressed",String(id===mode));
   el("instruction").textContent=mode==="add"?"Type your text, then click where its baseline should start.":bytes&&!n?"No selectable horizontal text on this page. Try Add text.":"Type your replacement, then click the existing word.";
 }
-async function open(data,name){
+async function open(data,name,sample=false){
   const view=await loadPreview(data,0);
-  bytes=data;filename=name;history=[];modified=false;el("name").textContent=name;el("text").value="";
+  bytes=data;filename=name;isSample=sample;history=[];modified=false;el("name").textContent=name;el("text").value="";
   draw(view,0);report("PDF opened. No files were uploaded to an external service.");
 }
-const openDemo=()=>run(()=>open(takeSample(),"Project brief.pdf"));
+const openDemo=()=>run(()=>open(takeSample(),"Project brief.pdf",true));
 el("demo").onclick=openDemo;
 el("open").onclick=()=>el("file").click();
 el("file").onchange=()=>{
@@ -57,9 +80,11 @@ el("sheet").addEventListener("click",ev=>{
 const edit=command=>run(async()=>{
   const value=el("text").value.trim();
   if(!value){el("text").disabled=false;el("text").focus();throw Error("Enter the new text first.");}
-  const edited=await applyEdit(bytes,{page,...command,text:value}),view=await loadPreview(edited,page);
+  const color=command.mode==="replace"&&el("keepColor").checked?null:el("textColor").value;
+  const edited=await applyEdit(bytes,{page,...command,text:value,font:el("font").value,color}),view=await loadPreview(edited,page);
   history.push({bytes,page,modified});if(history.length>5)history.shift();
   bytes=edited;modified=true;draw(view,page);el("text").value="";
+  if(isSample && tipsPreference===null) chooseTips("hide");
   report(command.mode==="add"?"Text added. Save PDF to download a copy.":"Word replaced. Save PDF to download a copy.");
 });
 el("undo").onclick=()=>run(async()=>{
@@ -84,5 +109,6 @@ el("send").onclick=async()=>{
   }catch(e){if(e.name==="AbortError"){report("Share canceled.");return;}}
   download(f);report("File sharing isn’t available here. Attach the downloaded PDF in your email or messaging app.");
 };
+renderTips();
 controls();
 openDemo();

@@ -14,6 +14,15 @@ try{
   throw Error('PDF engine unavailable');
 }finally{delete globalThis.$libmupdf_wasm_Module;}
 const LIMIT=12*1024*1024;
+const FONTS=new Set([
+  StandardFonts.Helvetica,StandardFonts.HelveticaBold,StandardFonts.HelveticaOblique,
+  StandardFonts.TimesRoman,StandardFonts.TimesRomanBold,StandardFonts.TimesRomanItalic,
+  StandardFonts.Courier,StandardFonts.CourierBold,StandardFonts.CourierOblique
+]);
+function parseColor(value){
+  if(typeof value!=="string"||!/^#[0-9a-f]{6}$/i.test(value)) throw Error("Choose a valid text color.");
+  return [1,3,5].map(i=>parseInt(value.slice(i,i+2),16)/255);
+}
 const takeSample=()=>decode(sample64).buffer;
 const w=([x,y,r,b])=>r-x,h=([x,y,r,b])=>b-y;
 const overlaps=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
@@ -82,7 +91,8 @@ async function applyEdit(body,req){
     if(Math.abs(t[1])>.0001||Math.abs(t[2])>.0001||Math.abs(t[0]-1)>.0001||Math.abs(t[3]+1)>.0001)throw Error('This page rotation or scale isn’t supported for editing.');
     const signed=doc.getTrailer().get('Root','AcroForm','SigFlags');
     try{if(signed.asNumber()>0)throw Error('Signed PDFs aren’t supported by this sample.');}finally{signed.destroy();}
-    const value=req.text?.trim();
+    const value=req.text?.trim(),face=req.font??StandardFonts.Helvetica;
+    if(!FONTS.has(face))throw Error("Choose a supported font.");
     if(!value||value.length>180||/[\x00-\x1f\x7f]/u.test(value))throw Error('Enter one line of text, up to 180 characters.');
     let anchor,size,color=[.12,.14,.18],space=null,working=body;
     if(req.mode==='replace'){
@@ -107,7 +117,8 @@ async function applyEdit(body,req){
       anchor=[bounds[0]+w(bounds)*x,bounds[1]+h(bounds)*y];
     }else throw Error('Choose an editing tool.');
     const target=await PDFDocument.load(working,{updateMetadata:false});
-    const f=await target.embedFont(StandardFonts.Helvetica);
+    const f=await target.embedFont(face);
+    if(req.color!==null&&req.color!==undefined)color=parseColor(req.color);
     let units;try{units=f.widthOfTextAtSize(value,1);}catch{throw Error('This sample supports Latin text only.');}
     if(space!==null){size=Math.min(size,space/units);if(size<6)throw Error('The replacement is too long. Try a shorter word.');}
     if(anchor[0]+units*size>bounds[2]+.01 || anchor[1]-size<bounds[1] || anchor[1]+size*.30>bounds[3])throw Error('Pick a position farther from the page edge.');
