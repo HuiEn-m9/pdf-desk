@@ -4,15 +4,19 @@
 <meta name="description" content="A private, browser-based PDF editor sample."><title>PDF Desk · Editor</title><style>/* INLINE_CSS */</style></head>
 <body>
 <header class="top">
-  <button id="homeButton" class="brand" type="button" aria-label="PDF Desk home" title="Back to home"><div class="brand-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 3.5h8l4 4V20H6zM14 3.5v5h4M9 12h6M9 15.5h6"/></svg></div><div><strong>PDF Desk</strong><small>Back to home</small></div></button>
-  <div class="actions"><button id="open" hidden>Open PDF</button><button id="showHistory" aria-haspopup="dialog">History</button><button id="save" hidden disabled class="primary">Save PDF</button><button id="send" hidden disabled>Share PDF</button><input id="file" type="file" accept=".pdf,application/pdf" hidden></div>
+  <button id="homeButton" disabled class="brand" type="button" aria-label="PDF Desk home" title="Back to home"><div class="brand-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 3.5h8l4 4V20H6zM14 3.5v5h4M9 12h6M9 15.5h6"/></svg></div><div><strong>PDF Desk</strong><small>Back to home</small></div></button>
+  <div class="actions"><button id="open" hidden>Open PDF</button><button id="showHistory" disabled aria-haspopup="dialog">History</button><button id="save" hidden disabled class="primary">Save PDF</button><button id="send" hidden disabled>Share PDF</button><input id="file" type="file" accept=".pdf,application/pdf" hidden></div>
 </header>
+<div id="protectedWarning" class="protected-warning" role="alert" hidden>
+  <strong>This PDF is protected</strong>
+  <p id="protectedMessage"></p>
+</div>
 <main id="home">
   <section class="home-card" aria-labelledby="homeTitle">
     <div class="eyebrow">PDF DESK</div>
     <h1 id="homeTitle" tabindex="-1">Edit a PDF</h1>
     <p>Replace a word or add your own text, then download the updated PDF.</p>
-    <div class="home-actions"><button id="homeOpen" class="primary">Open PDF</button><button id="homeSample">Open sample PDF</button></div>
+    <div class="home-actions"><button id="homeOpen" disabled class="primary">Open PDF</button><button id="homeSample" disabled>Open sample PDF</button></div>
     <p id="homeHistoryHint">Your opened PDFs and changes are automatically saved in History in this browser.</p>
     <div id="homeStatus" role="status" aria-live="polite"></div>
   </section>

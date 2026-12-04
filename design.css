@@ -39,3 +39,7 @@ select:focus-visible{outline:3px solid #754c28;outline-offset:3px}
 #autoStatus{text-align:right;flex:0 0 auto;max-width:48%;white-space:normal}
 .history-setting{display:flex;align-items:center;gap:7px;margin:0;font-weight:600}.history-setting input{margin:0}
 .documents-tools{justify-content:space-between}
+
+.protected-warning{max-width:1286px;margin:14px clamp(12px,3vw,32px) 0;padding:12px 16px;border:1px solid #dbaf99;border-radius:12px;background:#fff4e9;color:#76311e}
+.protected-warning p{margin:3px 0 0;color:inherit}
+@media(min-width:1350px){.protected-warning{margin-inline:auto}}

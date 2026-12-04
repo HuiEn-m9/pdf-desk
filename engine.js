@@ -1,4 +1,4 @@
-import {PDFDocument, StandardFonts, rgb} from 'pdf-lib';
+import {PDFDocument, EncryptedPDFError, StandardFonts, rgb} from 'pdf-lib';
 import {wasm64,sample64,bundledFonts} from './assets.js';
 import fontkit from '@pdf-lib/fontkit';
 const decode=s=>Uint8Array.from(atob(s), c=>c.charCodeAt(0));
@@ -107,13 +107,30 @@ function getWords(page, styles=false){
   return {list,chars};
 }
 const horizontal=t=>Math.abs(t.direction[0]-1)<.001 && Math.abs(t.direction[1])<.001&&!t.bidi;
+class ProtectedPdfError extends Error{
+  constructor(){
+    super("PDF Desk can’t edit this protected PDF. Ask the person who sent it for an unprotected copy, or choose another PDF.");
+    this.name="ProtectedPdfError";
+  }
+}
+function protectedPdf(doc){
+  if(doc.needsPassword())return true;
+  // A PDF can be encrypted even if it opens without a password.
+  const trailer=doc.getTrailer();
+  try{
+    const encryption=trailer.get("Encrypt");
+    if(encryption.isNull())return false;
+    encryption.destroy();
+    return true;
+  }finally{trailer.destroy();}
+}
 async function withPage(body,index,fn){
   if(body.byteLength>LIMIT || !new TextDecoder().decode(new Uint8Array(body,0,Math.min(1024,body.byteLength))).includes('%PDF-'))throw Error('Choose a valid PDF up to 12 MB.');
   let doc,page;
   try{
     try{doc=m.Document.openDocument(body,'application/pdf');}catch{throw Error('This PDF could not be opened.');}
-    if(!doc.isPDF()||doc.needsPassword())throw Error('Password-protected PDFs aren’t supported.');
-    if(!doc.hasPermission('edit'))throw Error('This PDF does not permit editing.');
+    if(!doc.isPDF())throw Error('Choose a valid PDF.');
+    if(protectedPdf(doc)||!doc.hasPermission('edit'))throw new ProtectedPdfError();
     const total=doc.countPages();
     if(total<1||total>200||index<0||index>=total)throw Error('Open a PDF with 1–200 pages.');
     page=doc.loadPage(index);
@@ -185,7 +202,9 @@ async function applyEdit(body,req){
     if(match)face=match.face;
     const isBundled=Object.hasOwn(bundledFonts,face);
     if(!FONTS.has(face)&&!isBundled)throw Error("Choose a supported font.");
-    const target=await PDFDocument.load(working,{updateMetadata:false});
+    let target;
+    try{target=await PDFDocument.load(working,{updateMetadata:false});}
+    catch(error){if(error instanceof EncryptedPDFError)throw new ProtectedPdfError();throw error;}
     if(isBundled)target.registerFontkit(fontkit);
     const f=isBundled?await target.embedFont(await loadBundledFont(face),{subset:true}):await target.embedFont(face);
     if(req.color!==null&&req.color!==undefined)color=parseColor(req.color);
@@ -207,4 +226,4 @@ async function applyEdit(body,req){
       hit:req.mode==='add'?{width:units*size/w(bounds),above:size/h(bounds),below:size*.30/h(bounds)}:null};
   });
 }
-export {takeSample,readPreview,applyEdit};
+export {takeSample,readPreview,applyEdit,ProtectedPdfError};

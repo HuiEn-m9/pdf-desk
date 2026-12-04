@@ -1,4 +1,4 @@
-import {takeSample,readPreview,applyEdit} from './engine.js';
+import {takeSample,readPreview,applyEdit,ProtectedPdfError} from './engine.js';
 import {listDocuments,getDocument,keepDocument,removeDocument,clearDocuments} from './documents.js';
 const el=id=>document.getElementById(id);
 let bytes=null, filename="", page=0, total=0, history=[], mode="replace", busy=false, modified=false, isSample=false, historyId=null, wasStored=false, dirty=false, baseBytes=null, savedBytes=null, downloadedBytes=null, notes=[], selectedNote=null;
@@ -28,6 +28,14 @@ const report=(m,err=false)=>{
   const target=el(bytes?"status":"homeStatus");
   target.textContent=m;target.dataset.error=err;
 };
+function clearProtectedWarning(){
+  el("protectedWarning").hidden=true;el("protectedMessage").textContent="";
+}
+function showProtectedWarning(message){
+  el("protectedWarning").hidden=false;
+  el("protectedMessage").textContent=message+(bytes?" Your current PDF is still open.":"");
+  el("protectedWarning").scrollIntoView({block:"nearest"});
+}
 function screen(editing){
   el("home").hidden=editing;
   for(const id of ["editor","open","save","send"])el(id).hidden=!editing;
@@ -44,7 +52,7 @@ function backHome(){
   el("sheet").hidden=true;el("blank").hidden=false;el("name").textContent="";
   bytes=baseBytes=savedBytes=downloadedBytes=null;notes=[];history=[];historyId=selectedNote=null;
   page=total=0;modified=dirty=isSample=wasStored=false;
-  screen(false);controls();report("");el("homeTitle").focus();
+  screen(false);clearProtectedWarning();controls();report("");el("homeTitle").focus();
 }
 el("homeButton").onclick=backHome;
 function controls(){
@@ -56,7 +64,7 @@ function controls(){
   el("next").disabled=busy||page+1>=total;
   el("sheet").inert=busy;
 }
-async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){report(e.message||"Couldn’t complete that action.",true);}finally{busy=false;controls();}}
+async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){if(e instanceof ProtectedPdfError)showProtectedWarning(e.message);else report(e.message||"Couldn’t complete that action.",true);}finally{busy=false;controls();}}
 const loadPreview=(data,index,source=baseBytes)=>readPreview(data,index,source||data);
 const historySnapshot=()=>{history.push({bytes,baseBytes,notes,page,modified,selectedNote});if(history.length>5)history.shift();};
 const IDLE_MARGIN=.0002;
@@ -216,6 +224,7 @@ function setMode(kind,n=el("words").children.length){
   el("instruction").textContent=mode==="add"?"Type, then click a blank spot to place your text. Drag added text to move it.":bytes&&!n?"No selectable horizontal text on this page. Try Add text.":"Type your replacement, then click the existing word.";
 }
 async function open(data,name,{sample=false,copy=null}={}){
+  clearProtectedWarning();
   const fromHome=!bytes;
   const source=copy?.editState?.baseBytes||data;
   const view=await loadPreview(data,0,source);
@@ -237,6 +246,7 @@ el("open").onclick=el("homeOpen").onclick=()=>el("file").click();
 el("file").onchange=()=>{
   const f=el("file").files[0];el("file").value="";
   if(!f)return;
+  clearProtectedWarning();
   if(f.size>12*1024*1024){report("Choose a PDF up to 12 MB.",true);return;}
   run(async()=>{if(leaveDocument())await open(await f.arrayBuffer(),f.name);});
 };
