@@ -18,11 +18,11 @@ el("closeTips").onclick=()=>{chooseTips("hide");el("showTips").focus();};
 el("showTips").onclick=()=>{chooseTips("show");el("closeTips").focus();};
 el("textColor").addEventListener("input",()=>{
   el("colorCode").textContent=el("textColor").value.toUpperCase();
-  if(mode==="replace")el("keepColor").checked=false;
+  el("keepColor").checked=false;
 });
 el("textColor").addEventListener("change",()=>{
   el("colorCode").textContent=el("textColor").value.toUpperCase();
-  if(mode==="replace")el("keepColor").checked=false;
+  el("keepColor").checked=false;
 });
 const report=(m,err=false)=>{
   const target=el(bytes?"status":"homeStatus");
@@ -195,9 +195,20 @@ function draw(view,index){
   layer.replaceChildren(...notes.filter(n=>n.page===page).map(noteButton));
   setMode(mode,view.words.length);
 }
+function updateFontControls(){
+  const auto=el("font").value==="auto";
+  el("sizeRow").hidden=mode!=="add"||auto;
+  el("keepColorRow").hidden=mode==="add"&&!auto;
+  el("keepColorLabel").textContent=mode==="add"?"Match nearby text color":"Keep original word color";
+  el("matchHint").hidden=!auto;
+  el("matchHint").textContent=mode==="add"
+    ?"Uses the nearest text for font and size. If there’s no nearby text, it uses Helvetica."
+    :"Uses the selected word’s font and size where possible.";
+}
+el("font").onchange=updateFontControls;
 function setMode(kind,n=el("words").children.length){
-  mode=kind;el("sheet").dataset.mode=mode;el("sizeRow").hidden=mode!=="add";
-  el("keepColorRow").hidden=mode!=="replace";
+  mode=kind;el("sheet").dataset.mode=mode;
+  updateFontControls();
   el("words").style.pointerEvents=mode==="add"?"none":"auto";el("words").inert=mode==="add";
   el("addedTextLayer").inert=mode!=="add";
   selectNote(selectedNote);
@@ -239,17 +250,20 @@ el("sheet").addEventListener("click",ev=>{
 const edit=command=>run(async()=>{
   const value=el("text").value.trim();
   if(!value){el("text").disabled=false;el("text").focus();throw Error("Enter the new text first.");}
-  const color=command.mode==="replace"&&el("keepColor").checked?null:el("textColor").value;
+  const auto=el("font").value==="auto";
+  const color=(command.mode==="replace"||auto)&&el("keepColor").checked?null:el("textColor").value;
   const req={page,...command,text:value,font:el("font").value,color};
-  let edited,nextBase=baseBytes,nextNotes=notes,nextSelected=selectedNote;
+  if(auto&&command.mode==="add")req.size=14;
+  let edited,result,nextBase=baseBytes,nextNotes=notes,nextSelected=selectedNote;
   if(command.mode==="add"){
     if(notes.length>=30)throw Error("This document already has 30 added text items. Delete one before adding more.");
-    const result=await applyEdit(bytes,{...req,geometry:true});
+    result=await applyEdit(bytes,{...req,geometry:true});
     edited=result.bytes;
     nextSelected=newId();
-    nextNotes=[...notes,{...req,id:nextSelected,hit:result.hit}];
+    nextNotes=[...notes,{...req,font:result.font,size:result.size,color:result.color,resolvedStyle:true,id:nextSelected,hit:result.hit}];
   }else{
-    nextBase=await applyEdit(baseBytes,req);
+    result=await applyEdit(baseBytes,{...req,geometry:true});
+    nextBase=result.bytes;
     edited=await replayNotes(nextBase,notes);
   }
   const view=await loadPreview(edited,page,nextBase);
@@ -258,7 +272,8 @@ const edit=command=>run(async()=>{
   modified=true;dirty=true;draw(view,page);el("text").value="";
   if(isSample && tipsPreference===null) chooseTips("hide");
   await autoSave();
-  report(command.mode==="add"?"Text added. Drag it to move.":"Word replaced.");
+  const detail=result.match?.approximate?" Closest available font: "+result.font+".":"";
+  report((command.mode==="add"?"Text added. Drag it to move.":"Word replaced.")+detail);
 });
 el("undo").onclick=()=>run(async()=>{
   const state=history.at(-1),view=await loadPreview(state.bytes,state.page,state.baseBytes);

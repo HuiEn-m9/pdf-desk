@@ -9,7 +9,7 @@ npm ci
 npm run build
 ```
 
-Open `dist/index.html` directly. Pick a font and text color before adding text or replacing a word. The menu includes 20 options, including Lato, Poppins, PT Serif, Fira Mono and Pacifico. Replacements keep the original word color by default; choosing a color overrides it. The Try it card hides after the first successful sample edit or when you close it. Show tips brings it back, and the browser remembers your choice where local storage is available. The sample can replace one horizontal Latin word at a time on an unrotated page; it does not support scanned text, signed/password-protected PDFs, exact font matching, paragraph reflow, server storage or email delivery.
+Open `dist/index.html` directly. The default **Match PDF font** uses the selected word’s style for replacements and nearby text for additions. Recognized fonts are matched directly; other fonts use the closest available family, weight, and slant. A blank area uses Helvetica. You can still choose a font and color manually. The menu includes 20 options, including Lato, Poppins, PT Serif, Fira Mono and Pacifico. Replacements keep the original word color by default; choosing a color overrides it. The Try it card hides after the first successful sample edit or when you close it. Show tips brings it back, and the browser remembers your choice where local storage is available. The sample can replace one horizontal Latin word at a time on an unrotated page; it does not support scanned text, signed/password-protected PDFs, perfect matches for every embedded font, paragraph reflow, server storage or email delivery.
 
 ## Move or delete added text
 

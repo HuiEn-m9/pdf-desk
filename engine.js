@@ -25,6 +25,41 @@ const FONTS=new Set([
   StandardFonts.TimesRoman,StandardFonts.TimesRomanBold,StandardFonts.TimesRomanItalic,StandardFonts.TimesRomanBoldItalic,
   StandardFonts.Courier,StandardFonts.CourierBold,StandardFonts.CourierOblique,StandardFonts.CourierBoldOblique
 ]);
+const normalizedFont=name=>name.replace(/^[A-Z]{6}\+/,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+function matchingFont(source){
+  const name=normalizedFont(source.name);
+  const bold=source.bold||/bold|black|heavy|semibold|demi/.test(name);
+  const italic=source.italic||/italic|oblique/.test(name);
+  const suffix=bold?(italic?3:1):(italic?2:0);
+  if(/^lato(?:regular|bold)?$/.test(name)&&!italic)return {face:bold?"Lato Bold":"Lato"};
+  if(/^poppins(?:regular|bold)?$/.test(name)&&!italic)return {face:bold?"Poppins Bold":"Poppins"};
+  if(/^ptserif(?:web)?(?:regular|italic)?$/.test(name)&&!bold)return {face:italic?"PT Serif Italic":"PT Serif"};
+  if(/^firamono(?:regular)?$/.test(name)&&!italic&&!bold)return {face:"Fira Mono"};
+  if(/^pacifico(?:regular)?$/.test(name)&&!italic&&!bold)return {face:"Pacifico"};
+  const group=source.mono||/^(courier|consolas|menlo|liberationmono|firamo)/.test(name)
+    ?["Courier","Courier-Bold","Courier-Oblique","Courier-BoldOblique"]
+    :source.serif||/^(times|georgia|garamond|cambria|liberationserif|ptserif)/.test(name)
+      ?["Times-Roman","Times-Bold","Times-Italic","Times-BoldItalic"]
+      :["Helvetica","Helvetica-Bold","Helvetica-Oblique","Helvetica-BoldOblique"];
+  return {face:group[suffix],approximate:!group.some(face=>normalizedFont(face)===name)};
+}
+function nearbyStyle(words,x,y){
+  let nearest=null,distance=Infinity;
+  for(const word of words){
+    if(!horizontal(word))continue;
+    const dx=Math.max(word.box[0]-x,x-word.box[2],0);
+    const dy=Math.abs(word.origin[1]-y);
+    const score=Math.hypot(dx,dy*2);
+    if(score<distance){nearest=word;distance=score;}
+  }
+  // Avoid borrowing a distant heading or footer for a blank part of the page.
+  return nearest&&distance<=Math.max(90,Math.min(nearest.size,32)*4)?nearest:null;
+}
+const boundedColor=c=>{
+  if(c?.length===1)c=[c[0],c[0],c[0]];
+  return c?.length===3?c.map(v=>Math.min(1,Math.max(0,v))):null;
+};
+const hexColor=c=>"#"+c.map(v=>Math.round(v*255).toString(16).padStart(2,"0")).join("");
 function parseColor(value){
   if(typeof value!=="string"||!/^#[0-9a-f]{6}$/i.test(value)) throw Error("Choose a valid text color.");
   return [1,3,5].map(i=>parseInt(value.slice(i,i+2),16)/255);
@@ -33,13 +68,24 @@ const takeSample=()=>decode(sample64).buffer;
 const w=([x,y,r,b])=>r-x,h=([x,y,r,b])=>b-y;
 const overlaps=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
 const contained=(a,b)=>a[0]>=b[0]-.01&&a[1]>=b[1]-.01&&a[2]<=b[2]+.01&&a[3]<=b[3]+.01;
-function getWords(page){
+function dominantStyle(tokens){
+  const counts=new Map();
+  for(const token of tokens){
+    const key=JSON.stringify([token.style.name,token.style.bold,token.style.italic,token.size,token.color]);
+    const entry=counts.get(key);
+    if(entry)entry.count++;
+    else counts.set(key,{token,count:1});
+  }
+  return [...counts.values()].reduce((a,b)=>a.count>=b.count?a:b).token;
+}
+function getWords(page, styles=false){
   let list=[], chars=[], tokens=[], direction=null;
   function commit(){
     if(!tokens.length)return;
     const first=tokens[0], b=tokens.map(t=>t.box);
     const box=[Math.min(...b.map(p=>p[0])),Math.min(...b.map(p=>p[1])),Math.max(...b.map(p=>p[2])),Math.max(...b.map(p=>p[3]))];
-    if(w(box)>0&&h(box)>0)list.push({...first,box,ids:new Set(tokens.map(t=>t.id)),text:tokens.map(t=>t.c).join('')});
+    const representative=styles?dominantStyle(tokens):first;
+    if(w(box)>0&&h(box)>0)list.push({...first,style:representative.style,size:representative.size,color:representative.color,box,ids:new Set(tokens.map(t=>t.id)),text:tokens.map(t=>t.c).join('')});
     tokens=[];
   }
   const s=page.toStructuredText('accurate-bboxes');
@@ -50,6 +96,7 @@ function getWords(page){
         if(/\s/u.test(c)){commit();return;}
         const xs=[q[0],q[2],q[4],q[6]],ys=[q[1],q[3],q[5],q[7]];
         const a={id:chars.length,c,origin,size,color,bidi,direction,box:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]};
+        if(styles)a.style={name:font.getName(),bold:font.isBold(),italic:font.isItalic(),mono:font.isMono(),serif:font.isSerif()};
         chars.push(a);
         if(tokens.length===300)commit();
         tokens.push(a);
@@ -100,13 +147,13 @@ async function applyEdit(body,req){
     if(Math.abs(t[1])>.0001||Math.abs(t[2])>.0001||Math.abs(t[0]-1)>.0001||Math.abs(t[3]+1)>.0001)throw Error('This page rotation or scale isn’t supported for editing.');
     const signed=doc.getTrailer().get('Root','AcroForm','SigFlags');
     try{if(signed.asNumber()>0)throw Error('Signed PDFs aren’t supported by this sample.');}finally{signed.destroy();}
-    const value=req.text?.trim(),face=req.font??StandardFonts.Helvetica;
-    const isBundled=Object.hasOwn(bundledFonts,face);
-    if(!FONTS.has(face)&&!isBundled)throw Error("Choose a supported font.");
+    const value=req.text?.trim(),auto=req.font==="auto";
+    let face=auto?StandardFonts.Helvetica:req.font??StandardFonts.Helvetica;
+    let match=null;
     if(!value||value.length>180||/[\x00-\x1f\x7f]/u.test(value))throw Error('Enter one line of text, up to 180 characters.');
     let anchor,size,color=[.12,.14,.18],space=null,working=body;
     if(req.mode==='replace'){
-      const {list,chars}=getWords(page);
+      const {list,chars}=getWords(page,auto);
       const a=list[req.id];
       if(!a||!horizontal(a)||!contained(a.box,bounds))throw Error('Choose a selectable horizontal word.');
       const [x,y,r,b]=a.box, crop=[x+.03,y+.03,r-.03,b-.03];
@@ -119,13 +166,25 @@ async function applyEdit(body,req){
       const out=doc.saveToBuffer('garbage=4,compress');
       try{working=out.asUint8Array().slice();}finally{out.destroy();}
       anchor=a.origin;size=a.size;space=w(a.box);
-      if(a.color?.length===3)color=a.color.map(v=>Math.min(1,Math.max(0,v)));
-      if(a.color?.length===1)color=[a.color[0],a.color[0],a.color[0]];
+      color=boundedColor(a.color)||color;
+      if(auto)match=matchingFont(a.style);
     }else if(req.mode==='add'){
       const {x,y}=req;size=req.size;
-      if(![x,y,size].every(Number.isFinite)||x<0||x>1||y<0||y>1||size<8||size>48)throw Error('Choose a position and a font size from 8 to 48.');
+      const minSize=req.resolvedStyle?4:8,maxSize=req.resolvedStyle?144:48;
+      if(![x,y,size].every(Number.isFinite)||x<0||x>1||y<0||y>1||size<minSize||size>maxSize)throw Error('Choose a valid position and font size.');
       anchor=[bounds[0]+w(bounds)*x,bounds[1]+h(bounds)*y];
+      if(auto){
+        const nearest=nearbyStyle(getWords(page,true).list,...anchor);
+        if(nearest){
+          match=matchingFont(nearest.style);
+          size=Math.max(4,Math.min(144,nearest.size));
+          color=boundedColor(nearest.color)||color;
+        }
+      }
     }else throw Error('Choose an editing tool.');
+    if(match)face=match.face;
+    const isBundled=Object.hasOwn(bundledFonts,face);
+    if(!FONTS.has(face)&&!isBundled)throw Error("Choose a supported font.");
     const target=await PDFDocument.load(working,{updateMetadata:false});
     if(isBundled)target.registerFontkit(fontkit);
     const f=isBundled?await target.embedFont(await loadBundledFont(face),{subset:true}):await target.embedFont(face);
@@ -138,14 +197,14 @@ async function applyEdit(body,req){
       }
       units=f.widthOfTextAtSize(value,1);
     }catch{throw Error('The selected font does not support one or more characters in this text.');}
-    if(space!==null){size=Math.min(size,space/units);if(size<6)throw Error('The replacement is too long. Try a shorter word.');}
+    if(space!==null){const min=Math.min(size,6);size=Math.min(size,space/units);if(size<min)throw Error('The replacement is too long. Try a shorter word.');}
     if(anchor[0]+units*size>bounds[2]+.01 || anchor[1]-size<bounds[1] || anchor[1]+size*.30>bounds[3])throw Error('Pick a position farther from the page edge.');
     target.getPage(req.page).drawText(value,{x:anchor[0]-t[4],y:t[5]-anchor[1],size,font:f,color:rgb(...color)});
     const data=await target.save();
     if(data.byteLength>LIMIT)throw Error('The edited file exceeds 12 MB.');
-    return req.mode==='add'&&req.geometry
-      ?{bytes:data.buffer,hit:{width:units*size/w(bounds),above:size/h(bounds),below:size*.30/h(bounds)}}
-      :data.buffer;
+    if(!req.geometry)return data.buffer;
+    return {bytes:data.buffer,font:face,size,color:hexColor(color),match,
+      hit:req.mode==='add'?{width:units*size/w(bounds),above:size/h(bounds),below:size*.30/h(bounds)}:null};
   });
 }
 export {takeSample,readPreview,applyEdit};

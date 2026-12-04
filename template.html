@@ -29,6 +29,7 @@
     <label for="text">New text</label><input id="text" maxlength="180" placeholder="e.g. Final">
     <div class="text-style">
       <div><label for="font">Font</label><select id="font">
+        <option value="auto" selected>Match PDF font</option>
         <optgroup label="Sans serif">
           <option value="Helvetica">Helvetica</option>
           <option value="Helvetica-Bold">Helvetica Bold</option>
@@ -54,7 +55,8 @@
       </select></div>
       <div><label for="textColor">Text color</label><div class="color-control"><input id="textColor" type="color" value="#1f242e"><span id="colorCode">#1F242E</span></div></div>
     </div>
-    <label class="keep-color" id="keepColorRow"><input id="keepColor" type="checkbox" checked> Keep original word color</label>
+    <label class="keep-color" id="keepColorRow"><input id="keepColor" type="checkbox" checked> <span id="keepColorLabel">Keep original word color</span></label>
+    <p id="matchHint"></p>
     <label id="sizeRow" hidden>Font size <input id="size" type="number" min="8" max="48" value="14"></label>
     <p id="instruction">Type your replacement, then click the existing word.</p>
     <div id="selectedText" class="selected-text" hidden><div class="eyebrow">SELECTED TEXT</div><p id="selectedTextValue"></p><button id="deleteText">Delete selected text</button></div>
