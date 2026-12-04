@@ -1,7 +1,7 @@
 import {takeSample,readPreview,applyEdit} from './engine.js';
 import {listDocuments,getDocument,keepDocument,removeDocument,clearDocuments} from './documents.js';
 const el=id=>document.getElementById(id);
-let bytes=null, filename="", page=0, total=0, history=[], mode="replace", busy=false, modified=false, isSample=false, keptId=null, dirty=false, baseBytes=null, savedBytes=null, notes=[], selectedNote=null;
+let bytes=null, filename="", page=0, total=0, history=[], mode="replace", busy=false, modified=false, isSample=false, historyId=null, wasStored=false, dirty=false, baseBytes=null, savedBytes=null, downloadedBytes=null, notes=[], selectedNote=null;
 const TIPS_KEY="pdf-desk.tips.v1";
 let tipsPreference=null;
 try {tipsPreference=localStorage.getItem(TIPS_KEY);} catch {}
@@ -24,9 +24,31 @@ el("textColor").addEventListener("change",()=>{
   el("colorCode").textContent=el("textColor").value.toUpperCase();
   if(mode==="replace")el("keepColor").checked=false;
 });
-const report=(m,err=false)=>{el("status").textContent=m;el("status").dataset.error=err;};
+const report=(m,err=false)=>{
+  const target=el(bytes?"status":"homeStatus");
+  target.textContent=m;target.dataset.error=err;
+};
+function screen(editing){
+  el("home").hidden=editing;
+  for(const id of ["editor","open","save","send"])el(id).hidden=!editing;
+}
+function leaveDocument(){
+  return !dirty||confirm("This PDF has changes not saved in History or downloaded. Leave it anyway?");
+}
+function backHome(){
+  if(!leaveDocument())return;
+  const oldURL=el("preview").getAttribute("src");
+  if(oldURL?.startsWith("blob:"))URL.revokeObjectURL(oldURL);
+  el("preview").removeAttribute("src");
+  el("words").replaceChildren();el("addedTextLayer").replaceChildren();
+  el("sheet").hidden=true;el("blank").hidden=false;el("name").textContent="";
+  bytes=baseBytes=savedBytes=downloadedBytes=null;notes=[];history=[];historyId=selectedNote=null;
+  page=total=0;modified=dirty=isSample=wasStored=false;
+  screen(false);controls();report("");el("homeTitle").focus();
+}
+el("homeButton").onclick=backHome;
 function controls(){
-  for(const id of ["open","demo","text","add","replace","size","font","textColor","keepColor","myDocuments"]) el(id).disabled=busy;
+  for(const id of ["open","demo","text","add","replace","size","font","textColor","keepColor","showHistory","homeButton","homeOpen","homeSample"]) el(id).disabled=busy;
   el("save").disabled=el("send").disabled=busy||!bytes;
   el("undo").disabled=busy||!history.length;
   el("deleteText").disabled=busy||!selectedNote;
@@ -67,15 +89,16 @@ async function updateNotes(next,selection,message){
   const edited=await replayNotes(baseBytes,next);
   const view=await loadPreview(edited,page,baseBytes);
   historySnapshot();
-  bytes=edited;notes=next;modified=true;dirty=bytes!==savedBytes;selectedNote=selection;
+  bytes=edited;notes=next;modified=true;dirty=bytes!==savedBytes&&bytes!==downloadedBytes;selectedNote=selection;
   draw(view,page);
+  await autoSave();
   report(message);
 }
 function moveNote(note,x,y){
   if(noMove())return;
   const [nx,ny]=constrained(note,x,y);
   if(Math.abs(nx-note.x)<.00001&&Math.abs(ny-note.y)<.00001)return;
-  return run(()=>updateNotes(notes.map(n=>n.id===note.id?{...n,x:nx,y:ny}:n),note.id,"Text moved. Save PDF to keep the new position."))
+  return run(()=>updateNotes(notes.map(n=>n.id===note.id?{...n,x:nx,y:ny}:n),note.id,"Text moved."))
     .then(()=>el("addedTextLayer").querySelector('[data-selected="true"]')?.focus({preventScroll:true}));
 }
 function deleteNote(id){
@@ -181,21 +204,30 @@ function setMode(kind,n=el("words").children.length){
   for(const id of ["add","replace"])el(id).setAttribute("aria-pressed",String(id===mode));
   el("instruction").textContent=mode==="add"?"Type, then click a blank spot to place your text. Drag added text to move it.":bytes&&!n?"No selectable horizontal text on this page. Try Add text.":"Type your replacement, then click the existing word.";
 }
-async function open(data,name,sample=false,editState=null){
-  const source=editState?.baseBytes||data;
+async function open(data,name,{sample=false,copy=null}={}){
+  const fromHome=!bytes;
+  const source=copy?.editState?.baseBytes||data;
   const view=await loadPreview(data,0,source);
-  baseBytes=source;notes=editState?.notes||[];selectedNote=null;savedBytes=data;
-  bytes=data;filename=name;isSample=sample;keptId=null;dirty=false;history=[];modified=false;el("name").textContent=name;el("text").value="";
-  draw(view,0);report("PDF opened. No files were uploaded to an external service.");
+  baseBytes=source;notes=copy?.editState?.notes||[];selectedNote=null;savedBytes=data;downloadedBytes=null;
+  bytes=data;filename=name;isSample=sample;historyId=sample?null:copy?.id||newId();
+  wasStored=Boolean(copy);dirty=false;history=[];modified=Boolean(copy?.edited);
+  el("name").textContent=name;el("text").value="";
+  screen(true);draw(view,0);
+  if(copy)setAutoStatus("Saved in History");
+  else await autoSave();
+  report(copy?"Opened from History.":sample?"Try editing this sample PDF.":"PDF opened.");
+  if(fromHome&&!copy)el("name").focus();
 }
-const openDemo=()=>run(()=>open(takeSample(),"Project brief.pdf",true));
-el("demo").onclick=openDemo;
-el("open").onclick=()=>el("file").click();
+const openDemo=()=>run(async()=>{
+  if(leaveDocument())await open(takeSample(),"Project brief.pdf",{sample:true});
+});
+el("demo").onclick=el("homeSample").onclick=openDemo;
+el("open").onclick=el("homeOpen").onclick=()=>el("file").click();
 el("file").onchange=()=>{
   const f=el("file").files[0];el("file").value="";
   if(!f)return;
   if(f.size>12*1024*1024){report("Choose a PDF up to 12 MB.",true);return;}
-  run(async()=>open(await f.arrayBuffer(),f.name));
+  run(async()=>{if(leaveDocument())await open(await f.arrayBuffer(),f.name);});
 };
 for(const id of ["replace","add"])el(id).onclick=()=>setMode(id);
 el("sheet").addEventListener("click",ev=>{
@@ -225,11 +257,12 @@ const edit=command=>run(async()=>{
   bytes=edited;baseBytes=nextBase;notes=nextNotes;selectedNote=nextSelected;
   modified=true;dirty=true;draw(view,page);el("text").value="";
   if(isSample && tipsPreference===null) chooseTips("hide");
-  report(command.mode==="add"?"Text added. Drag it to move, or click Save PDF.":"Word replaced. Save PDF to download a copy.");
+  await autoSave();
+  report(command.mode==="add"?"Text added. Drag it to move.":"Word replaced.");
 });
 el("undo").onclick=()=>run(async()=>{
   const state=history.at(-1),view=await loadPreview(state.bytes,state.page,state.baseBytes);
-  history.pop();bytes=state.bytes;baseBytes=state.baseBytes;notes=state.notes;selectedNote=state.selectedNote;modified=state.modified;dirty=bytes!==savedBytes;draw(view,state.page);report("Last edit undone.");
+  history.pop();bytes=state.bytes;baseBytes=state.baseBytes;notes=state.notes;selectedNote=state.selectedNote;modified=state.modified;dirty=bytes!==savedBytes&&bytes!==downloadedBytes;draw(view,state.page);await autoSave();report("Last edit undone.");
 });
 for(const [id,dir] of [["prev",-1],["next",1]])el(id).onclick=()=>run(async()=>{
   const dest=page+dir;draw(await loadPreview(bytes,dest),dest);report("Page "+(dest+1)+" opened.");
@@ -242,10 +275,8 @@ function download(data){
 }
 el("save").onclick=()=>run(async()=>{
   download(file());
-  savedBytes=bytes;dirty=false;
-  if(!keptId){report("PDF downloaded. Your original file is unchanged.");return;}
-  try{await saveCurrentLocally(false);report("PDF downloaded and updated in My documents.");}
-  catch(err){report("PDF downloaded. "+err.message,true);}
+  downloadedBytes=bytes;dirty=false;
+  report("PDF downloaded. Your original file is unchanged.");
 });
 el("send").onclick=async()=>{
   const f=file(),payload={files:[f]};
@@ -264,23 +295,48 @@ const documentsReport=(message,error=false)=>{
   el("documentsStatus").dataset.error=error;
 };
 const newId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,"0")).join("");
-async function saveCurrentLocally(allowCreate=true){
-  const id=keptId||newId();
-  const entry={id,sourceName:filename,name:exportName(),edited:modified};
-  const row=await keepDocument(entry,bytes,allowCreate,notes.length?{baseBytes,notes}:null);
-  keptId=id;
-  savedBytes=bytes;dirty=false;
-  return row;
+const HISTORY_KEY="pdf-desk.history.auto";
+let historyEnabled=true;
+try{historyEnabled=localStorage.getItem(HISTORY_KEY)!=="off";}catch{}
+const setAutoStatus=(message,detail="")=>{
+  el("autoStatus").textContent=message;
+  el("autoDetail").textContent=detail;
+  el("autoDetail").hidden=!detail;
+};
+function syncHistoryPreference(){
+  el("autoHistory").checked=historyEnabled;
+  el("homeHistoryHint").textContent=historyEnabled
+    ?"Your opened PDFs and changes are automatically saved in History in this browser."
+    :"Automatic History is off. Download a copy to keep your changes.";
+}
+function forgetCurrentHistory(){
+  historyId=null;savedBytes=null;dirty=modified&&bytes!==downloadedBytes;
+  setAutoStatus("Removed from History");
+}
+async function autoSave(){
+  if(isSample){setAutoStatus("Practice sample");return;}
+  if(!historyEnabled){setAutoStatus("History off");return;}
+  if(!historyId){setAutoStatus("Not in History");return;}
+  setAutoStatus("Saving to History…");
+  try{
+    const entry={id:historyId,sourceName:filename,name:exportName(),edited:modified};
+    const row=await keepDocument(entry,bytes,!wasStored,notes.length?{baseBytes,notes}:null);
+    if(!row){forgetCurrentHistory();return;}
+    wasStored=true;savedBytes=bytes;dirty=false;
+    setAutoStatus("Saved in History");
+  }catch(err){
+    setAutoStatus("Not saved in History",err.message+" Download a copy to keep this PDF.");
+  }
 }
 function metadata(row){
   const size=row.size<1024*1024?Math.max(1,Math.round(row.size/1024))+" KB":(row.size/(1024*1024)).toFixed(1)+" MB";
-  return dateFormat.format(new Date(row.updatedAt))+" · "+size;
+  return (row.edited?"Edited · ":"")+dateFormat.format(new Date(row.updatedAt))+" · "+size;
 }
 function historyButton(label,row,fn){
   const b=document.createElement("button");
   b.type="button";
   b.textContent=label;
-  b.setAttribute("aria-label",label+" "+row.name);
+  b.setAttribute("aria-label",label+" "+row.sourceName);
   b.onclick=()=>historyAction(fn);
   return b;
 }
@@ -293,22 +349,18 @@ async function refreshDocuments(){
   for(const row of rows){
     const item=document.createElement("li");
     const name=document.createElement("strong");
-    name.textContent=row.name;
+    name.textContent=row.sourceName;
     const info=document.createElement("small");
     info.textContent=metadata(row);
     const actions=document.createElement("div");
     actions.className="documents-row-actions";
     actions.append(
       historyButton("Open",row,async()=>{
-        if(dirty&&!confirm("Open a saved PDF and discard unsaved edits to the current document?"))return;
+        if(!leaveDocument())return;
         const copy=await getDocument(row.id);
         if(!copy)throw Error("This saved PDF was removed.");
-        await open(copy.bytes,copy.sourceName,false,copy.editState);
-        keptId=copy.id;
-        modified=copy.edited;
-        el("name").textContent=copy.name;
-        report("Opened from My documents.");
-        dialog.close();
+        await open(copy.bytes,copy.sourceName,{copy});
+        dialog.close();el("name").focus();
       }),
       historyButton("Download",row,async()=>{
         const copy=await getDocument(row.id);
@@ -317,11 +369,11 @@ async function refreshDocuments(){
         documentsReport("Downloaded "+copy.name+".");
       }),
       historyButton("Remove",row,async()=>{
-        if(!confirm("Remove "+row.name+" from My documents on this device? Downloaded copies will not be affected."))return;
+        if(!confirm("Remove "+row.name+" from History in this browser? Downloaded copies will not be affected."))return;
         await removeDocument(row.id);
-        if(keptId===row.id)keptId=null;
+        if(historyId===row.id)forgetCurrentHistory();
         await refreshDocuments();
-        el("keepDocument").focus();
+        el("closeDocuments").focus();
         documentsReport("Removed the browser copy.");
       })
     );
@@ -329,8 +381,8 @@ async function refreshDocuments(){
     list.append(item);
   }
 }
-function syncMyDocuments(){
-  el("keepDocument").disabled=documentsBusy||!bytes;
+function syncHistoryControls(){
+  el("autoHistory").disabled=documentsBusy;
   el("clearDocuments").disabled=documentsBusy;
   el("closeDocuments").disabled=documentsBusy;
   for(const b of el("documentsList").querySelectorAll("button"))b.disabled=documentsBusy;
@@ -338,30 +390,39 @@ function syncMyDocuments(){
 }
 async function historyAction(action){
   if(documentsBusy)return;
-  documentsBusy=true;syncMyDocuments();
+  documentsBusy=true;syncHistoryControls();
   try{await action();}
   catch(err){documentsReport(err.message||"This action couldn’t be completed.",true);}
-  finally{documentsBusy=false;syncMyDocuments();}
+  finally{documentsBusy=false;syncHistoryControls();}
 }
-el("myDocuments").onclick=()=>{
+el("showHistory").onclick=()=>{
   if(busy||documentsBusy)return;
-  documentsReport("Loading saved PDFs…");
+  documentsReport("Loading History…");
   dialog.showModal();
   historyAction(async()=>{await refreshDocuments();documentsReport("");});
 };
-el("keepDocument").onclick=()=>historyAction(async()=>{
-  const row=await saveCurrentLocally();
-  await refreshDocuments();
-  documentsReport("Kept "+row.name+" on this device.");
+el("autoHistory").onchange=()=>{
+  historyEnabled=el("autoHistory").checked;
+  try{localStorage.setItem(HISTORY_KEY,historyEnabled?"on":"off");}
+  catch{documentsReport("This browser couldn’t remember your setting.",true);}
+  syncHistoryPreference();
+  if(!isSample&&bytes)setAutoStatus(historyEnabled?"History on":"History off");
+};
+window.addEventListener("storage",event=>{
+  if(event.key!==HISTORY_KEY)return;
+  historyEnabled=event.newValue!=="off";syncHistoryPreference();
+  if(!isSample&&bytes)setAutoStatus(historyEnabled?"History on":"History off");
 });
 el("clearDocuments").onclick=()=>historyAction(async()=>{
-  if(!confirm("Clear all PDFs kept in this browser? Downloaded copies will not be affected."))return;
-  await clearDocuments();keptId=null;await refreshDocuments();
-  el("keepDocument").focus();
-  documentsReport("Cleared My documents on this device.");
+  if(!confirm("Clear all PDFs from History in this browser? Downloaded copies will not be affected."))return;
+  await clearDocuments();
+  if(historyId)forgetCurrentHistory();
+  await refreshDocuments();
+  el("closeDocuments").focus();
+  documentsReport("History cleared.");
 });
 dialog.addEventListener("cancel",ev=>{if(documentsBusy)ev.preventDefault();});
 
 renderTips();
+syncHistoryPreference();
 controls();
-openDemo();

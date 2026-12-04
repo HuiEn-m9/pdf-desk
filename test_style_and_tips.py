@@ -15,6 +15,7 @@ Thread(target=srv.serve_forever, daemon=True).start()
 home = f"http://127.0.0.1:{srv.server_port}/"
 
 def ready(page):
+    page.get_by_role("button",name="Open sample PDF",exact=True).click()
     expect(page.locator("#count")).to_have_text("Page 1 of 2")
 
 try:

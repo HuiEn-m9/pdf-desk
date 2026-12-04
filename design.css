@@ -29,3 +29,13 @@ select:focus-visible{outline:3px solid #754c28;outline-offset:3px}
 .selected-text{border:1px solid #dfc6b3;background:#f7f2e9;padding:9px;margin:8px 0;border-radius:9px}
 .selected-text p{margin:2px 0 6px;overflow-wrap:anywhere}
 #deleteText{padding:4px 9px;color:#90341e;font-size:.84rem}
+
+.brand{text-align:left;padding:0;background:none;border:0;flex-wrap:nowrap}.brand:hover small{text-decoration:underline}
+#home{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center}
+.home-card{width:min(100%,660px);padding:clamp(22px,5vw,56px);margin:clamp(16px,5vw,64px) 0;background:var(--paper);border:1px solid var(--stroke);border-radius:17px}
+.home-card h1{font:500 clamp(2.25rem,7vw,3.65rem)/1.12 Georgia,serif;margin:6px 0 12px}
+.home-card p{font-size:1rem}.home-actions{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 14px}
+#homeHistoryHint,#homeStatus{font-size:.87rem;color:var(--muted)}#homeStatus[data-error=true],#documentsStatus[data-error=true]{color:#952913}
+#autoStatus{text-align:right;flex:0 0 auto;max-width:48%;white-space:normal}
+.history-setting{display:flex;align-items:center;gap:7px;margin:0;font-weight:600}.history-setting input{margin:0}
+.documents-tools{justify-content:space-between}

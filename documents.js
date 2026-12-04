@@ -6,7 +6,7 @@ let dbPromise;
 function database(){
   if(dbPromise)return dbPromise;
   dbPromise=new Promise((resolve,reject)=>{
-    if(!globalThis.indexedDB){reject(Error("This browser doesn’t support My documents."));return;}
+    if(!globalThis.indexedDB){reject(Error("This browser doesn’t support History."));return;}
     const req=indexedDB.open(DATABASE,1);
     req.onupgradeneeded=()=>{
       req.result.createObjectStore(INDEX,{keyPath:"id"});
@@ -22,7 +22,7 @@ function database(){
     };
   }).catch(()=>{
     dbPromise=null;
-    throw Error("My documents couldn’t access this browser’s storage. You can still download PDFs.");
+    throw Error("History couldn’t access this browser’s storage. You can still download PDFs.");
   });
   return dbPromise;
 }
@@ -63,10 +63,10 @@ export function keepDocument(entry,bytes,allowCreate=true,editState=null){
     req.onsuccess=()=>{
       const previous=req.result.find(row=>row.id===entry.id);
       const others=req.result.filter(row=>row.id!==entry.id);
-      if(!previous&&!allowCreate){stop("This copy was removed from My documents. Keep it again to restore it.");return;}
+      if(!previous&&!allowCreate){set(null);return;}
       const storageSize=bytes.byteLength+(editState?.baseBytes.byteLength||0);
       if(others.length>=MAX_FILES||others.reduce((n,row)=>n+(row.storageSize||row.size),0)+storageSize>MAX_BYTES){
-        stop("My documents is full. Remove a saved PDF before keeping another copy.");
+        stop("History is full. Remove an older PDF before saving another copy.");
         return;
       }
       const row={...entry,updatedAt:Date.now(),size:bytes.byteLength,storageSize};

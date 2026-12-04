@@ -27,6 +27,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as p:
                                   offline=test_url.startswith("file:"))
     page = context.new_page()
     page.goto(test_url)
+    page.get_by_role("button",name="Open sample PDF",exact=True).click()
     expect(page.locator("#count")).to_have_text("Page 1 of 2")
     assert page.locator("#font option").count() == 20
     assert page.get_by_text("Font licenses", exact=True).count() == 1

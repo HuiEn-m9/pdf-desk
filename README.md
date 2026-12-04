@@ -13,11 +13,11 @@ Open `dist/index.html` directly. Pick a font and text color before adding text o
 
 ## Move or delete added text
 
-In **Add text** mode, type and click the page to place text. Drag the added text to move it, or select it and click **Delete selected text**. Arrow keys also move selected text, and **Undo edit** reverses your move or deletion. Kept browser copies retain editable notes. Downloaded PDFs contain ordinary PDF text rather than PDF Desk drag handles.
+In **Add text** mode, type and click the page to place text. Drag the added text to move it, or select it and click **Delete selected text**. Arrow keys also move selected text, and **Undo edit** reverses your move or deletion. History copies retain editable notes. Downloaded PDFs contain ordinary PDF text rather than PDF Desk drag handles.
 
-## My documents
+## History
 
-Choose **My documents → Keep current PDF** to save a copy in this browser. Reopen, download, or remove it later. Once kept, **Save PDF** also updates that saved copy. IndexedDB keeps content and metadata on this browser only; there is no account, upload, or device sync. Clearing browser site data removes the saved copies. Storage is limited to 12 PDFs and 48 MB total.
+Opened PDFs and their edits are automatically saved in **History** in this browser. Open a recent PDF to keep editing, or download its latest copy. The logo returns to the home screen. Practice samples are not automatically saved. You can pause automatic saving, remove an individual PDF, or clear History. Existing My documents copies appear in History. There is no account, upload, or device sync. Clearing browser site data removes these copies. Storage is limited to 12 PDFs and 48 MB total; download important work to keep a copy outside the browser.
 
 ## Cloudflare Pages
 
