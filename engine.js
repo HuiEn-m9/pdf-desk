@@ -1,10 +1,16 @@
 import {PDFDocument, StandardFonts, rgb} from 'pdf-lib';
-import {wasm64,sample64} from './assets.js';
+import {wasm64,sample64,bundledFonts} from './assets.js';
+import fontkit from '@pdf-lib/fontkit';
 const decode=s=>Uint8Array.from(atob(s), c=>c.charCodeAt(0));
+const inflate=async s=>new Uint8Array(await new Response(new Blob([decode(s)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+const bundledCache=new Map();
+async function loadBundledFont(face){
+  if(!bundledCache.has(face))bundledCache.set(face,await inflate(bundledFonts[face]));
+  return bundledCache.get(face);
+}
 let m;
 try{
-  const wasmBytes=await new Response(new Blob([decode(wasm64)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-  globalThis.$libmupdf_wasm_Module={wasmBinary:new Uint8Array(wasmBytes)};
+  globalThis.$libmupdf_wasm_Module={wasmBinary:await inflate(wasm64)};
   m=await import('mupdf');
 }catch{
   document.getElementById('name').textContent='Editor could not start';
@@ -15,9 +21,9 @@ try{
 }finally{delete globalThis.$libmupdf_wasm_Module;}
 const LIMIT=12*1024*1024;
 const FONTS=new Set([
-  StandardFonts.Helvetica,StandardFonts.HelveticaBold,StandardFonts.HelveticaOblique,
-  StandardFonts.TimesRoman,StandardFonts.TimesRomanBold,StandardFonts.TimesRomanItalic,
-  StandardFonts.Courier,StandardFonts.CourierBold,StandardFonts.CourierOblique
+  StandardFonts.Helvetica,StandardFonts.HelveticaBold,StandardFonts.HelveticaOblique,StandardFonts.HelveticaBoldOblique,
+  StandardFonts.TimesRoman,StandardFonts.TimesRomanBold,StandardFonts.TimesRomanItalic,StandardFonts.TimesRomanBoldItalic,
+  StandardFonts.Courier,StandardFonts.CourierBold,StandardFonts.CourierOblique,StandardFonts.CourierBoldOblique
 ]);
 function parseColor(value){
   if(typeof value!=="string"||!/^#[0-9a-f]{6}$/i.test(value)) throw Error("Choose a valid text color.");
@@ -92,7 +98,8 @@ async function applyEdit(body,req){
     const signed=doc.getTrailer().get('Root','AcroForm','SigFlags');
     try{if(signed.asNumber()>0)throw Error('Signed PDFs aren’t supported by this sample.');}finally{signed.destroy();}
     const value=req.text?.trim(),face=req.font??StandardFonts.Helvetica;
-    if(!FONTS.has(face))throw Error("Choose a supported font.");
+    const isBundled=Object.hasOwn(bundledFonts,face);
+    if(!FONTS.has(face)&&!isBundled)throw Error("Choose a supported font.");
     if(!value||value.length>180||/[\x00-\x1f\x7f]/u.test(value))throw Error('Enter one line of text, up to 180 characters.');
     let anchor,size,color=[.12,.14,.18],space=null,working=body;
     if(req.mode==='replace'){
@@ -117,9 +124,17 @@ async function applyEdit(body,req){
       anchor=[bounds[0]+w(bounds)*x,bounds[1]+h(bounds)*y];
     }else throw Error('Choose an editing tool.');
     const target=await PDFDocument.load(working,{updateMetadata:false});
-    const f=await target.embedFont(face);
+    if(isBundled)target.registerFontkit(fontkit);
+    const f=isBundled?await target.embedFont(await loadBundledFont(face),{subset:true}):await target.embedFont(face);
     if(req.color!==null&&req.color!==undefined)color=parseColor(req.color);
-    let units;try{units=f.widthOfTextAtSize(value,1);}catch{throw Error('This sample supports Latin text only.');}
+    let units;
+    try{
+      if(isBundled){
+        const supported=new Set(f.getCharacterSet());
+        if([...value].some(c=>!supported.has(c.codePointAt(0))))throw Error();
+      }
+      units=f.widthOfTextAtSize(value,1);
+    }catch{throw Error('The selected font does not support one or more characters in this text.');}
     if(space!==null){size=Math.min(size,space/units);if(size<6)throw Error('The replacement is too long. Try a shorter word.');}
     if(anchor[0]+units*size>bounds[2]+.01 || anchor[1]-size<bounds[1] || anchor[1]+size*.30>bounds[3])throw Error('Pick a position farther from the page edge.');
     target.getPage(req.page).drawText(value,{x:anchor[0]-t[4],y:t[5]-anchor[1],size,font:f,color:rgb(...color)});

@@ -11,3 +11,5 @@
 .sample-heading button{margin:-3px -3px -3px 0;padding:0;min-width:30px;min-height:30px;font-size:1.15rem;line-height:1}
 .tip-link{display:block;font-size:.83rem;margin-top:9px}
 select:focus-visible{outline:3px solid #754c28;outline-offset:3px}
+
+.font-licenses{margin-top:8px;font-size:.78rem;color:var(--muted)}.font-licenses summary{cursor:pointer}.font-licenses pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:190px;overflow:auto;font-size:.74rem}

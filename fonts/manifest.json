@@ -1,0 +1,10 @@
+[
+  {"group":"Sans serif","label":"Lato","path":"lato/Lato-Regular.ttf"},
+  {"group":"Sans serif","label":"Lato Bold","path":"lato/Lato-Bold.ttf"},
+  {"group":"Sans serif","label":"Poppins","path":"poppins/Poppins-Regular.ttf"},
+  {"group":"Sans serif","label":"Poppins Bold","path":"poppins/Poppins-Bold.ttf"},
+  {"group":"Serif","label":"PT Serif","path":"ptserif/PT_Serif-Web-Regular.ttf"},
+  {"group":"Serif","label":"PT Serif Italic","path":"ptserif/PT_Serif-Web-Italic.ttf"},
+  {"group":"Monospace","label":"Fira Mono","path":"firamono/FiraMono-Regular.ttf"},
+  {"group":"Handwriting","label":"Pacifico","path":"pacifico/Pacifico-Regular.ttf"}
+]
